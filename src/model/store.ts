@@ -90,6 +90,9 @@ interface State {
   loadProject(p: Project): void;
 
   addPref(pref: PreferenceDef): void;
+  addPrefs(prefs: PreferenceDef[]): void;
+  /** 커스텀 capability를 만들고 바로 배치 (되돌리기 한 번) */
+  addCustomAndPlace(spec: CustomCapSpec, compUid: string): void;
   updatePref(uid: string, patch: Partial<PreferenceDef> | ((p: PreferenceDef) => PreferenceDef)): void;
   removePref(uid: string): void;
   movePref(uid: string, toIndex: number): void;
@@ -253,6 +256,21 @@ export const useStore = create<State>()(
         set({ selection: { kind: 'none' } });
       },
 
+      addPrefs: (prefs) => {
+        if (!prefs.length) return;
+        get().commit((p) => ({ ...p, preferences: [...p.preferences, ...prefs] }));
+        set({ selection: { kind: 'pref', uid: prefs[0].uid } });
+      },
+      addCustomAndPlace: (spec, compUid) => {
+        const p = get().project;
+        const withSpec = { ...p, customCaps: [...p.customCaps, spec] };
+        const inst = newInstance(CUSTOM_PREFIX + spec.key, withSpec);
+        get().commit(() => ({
+          ...withSpec,
+          components: withSpec.components.map((c) => (c.uid === compUid ? { ...c, caps: [...c.caps, inst] } : c)),
+        }));
+        set({ selection: { kind: 'cap', uid: inst.uid } });
+      },
       addPref: (pref) => {
         get().commit((p) => ({ ...p, preferences: [...p.preferences, pref] }));
         set({ selection: { kind: 'pref', uid: pref.uid } });

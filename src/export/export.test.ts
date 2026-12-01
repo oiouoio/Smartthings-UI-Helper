@@ -188,3 +188,47 @@ describe('standard preference refs', () => {
     expect(validatePreference({ ...standardRef('x'), preferenceId: 'bad id' }).some((i) => i.level === 'error')).toBe(true);
   });
 });
+
+describe('schedule templates', () => {
+  it('adds 10 settings and numbers a second copy as a group', async () => {
+    const { presetToPrefs, PREF_PRESETS } = await import('../model/preferences');
+    const i = PREF_PRESETS.findIndex((x) => x.label.startsWith('스케줄'));
+    const first = presetToPrefs(i, []);
+    expect(first.map((p) => p.name)).toEqual([
+      'scheduleEnabled', 'scheduleHour', 'scheduleMinute',
+      'scheduleMon', 'scheduleTue', 'scheduleWed', 'scheduleThu', 'scheduleFri', 'scheduleSat', 'scheduleSun',
+    ]);
+    const second = presetToPrefs(i, first.map((p) => p.name));
+    expect(second.every((p) => p.name.endsWith('2'))).toBe(true);
+
+    const { validate } = await import('./bundle');
+    const p = defaultProject();
+    p.preferences = [...first, ...second];
+    expect(validate(p).filter((x) => x.level === 'error')).toEqual([]);
+    const lua = buildFiles(p).find((f) => f.lang === 'lua')!.content;
+    expect(lua).toContain('local function pref_schedule_due(device)');
+    expect(lua).toContain('local function pref_schedule_due_2(device)');
+    expect(lua).toContain('Mon = p.scheduleMon2');
+  });
+
+  it('builds a valid schedule capability with list and toggles', async () => {
+    const { scheduleCapability } = await import('../model/templates');
+    const { validateCustomCap } = await import('./bundle');
+    const spec = scheduleCapability('Schedule', 'schedule');
+    expect(validateCustomCap(spec)).toEqual([]);
+    const pres = buildCapabilityPresentation(spec, 'ns.schedule') as { detailView: { displayType: string }[]; dashboard: { actions: unknown[] } };
+    expect(pres.detailView.map((d) => d.displayType)).toEqual(['toggleSwitch', 'list', 'list', ...Array(7).fill('toggleSwitch')]);
+    expect(pres.dashboard.actions.length).toBe(1);
+
+    const p = defaultProject();
+    p.namespace = 'ns';
+    p.customCaps = [spec];
+    p.components[0].caps.push(newInstance(CUSTOM_PREFIX + 'schedule', p));
+    const lua = buildFiles(p).find((f) => f.lang === 'lua')!.content;
+    expect(lua).toContain('local function schedule_due(device, component)');
+    // 공통 판단 함수와 이름이 겹치지 않아야 한다
+    expect(lua.match(/local function (\w+)\(/g)!.length).toBe(new Set(lua.match(/local function (\w+)\(/g)).size);
+    expect(lua).toContain('return check_schedule(v("enabled") == "on"');
+    expect(lua).toContain('v("monday") == "on"');
+  });
+});

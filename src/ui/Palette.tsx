@@ -2,7 +2,8 @@ import { useDraggable } from '@dnd-kit/core';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { STANDARD_CAPS } from '../model/catalog';
-import { customToDef } from '../model/custom';
+import { camelName, customToDef } from '../model/custom';
+import { CUSTOM_TEMPLATES } from '../model/templates';
 import { findCap, useStore } from '../model/store';
 import type { CapabilityDef, CustomCapSpec } from '../model/types';
 
@@ -43,6 +44,16 @@ export function Palette({ onEditCustom }: { onEditCustom: (spec?: CustomCapSpec)
   const [q, setQ] = useState('');
   const customCaps = useStore((s) => s.project.customCaps);
   const removeCustomCap = useStore((s) => s.removeCustomCap);
+  const addCustomAndPlace = useStore((s) => s.addCustomAndPlace);
+  const target = useTargetComp();
+
+  const addTemplate = (i: number) => {
+    const t = CUSTOM_TEMPLATES[i];
+    const keys = customCaps.map((c) => c.key);
+    let name = t.baseName;
+    for (let n = 2; keys.includes(camelName(name)); n++) name = `${t.baseName} ${n}`;
+    if (target) addCustomAndPlace(t.make(name, camelName(name)), target);
+  };
 
   const groups = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -66,6 +77,20 @@ export function Palette({ onEditCustom }: { onEditCustom: (spec?: CustomCapSpec)
               <Plus size={13} /> 새로 만들기
             </button>
           </div>
+          <select
+            className="pal-template"
+            value=""
+            onChange={(e) => {
+              if (e.target.value !== '') addTemplate(Number(e.target.value));
+            }}
+          >
+            <option value="">템플릿으로 만들기…</option>
+            {CUSTOM_TEMPLATES.map((t, i) => (
+              <option key={t.label} value={i}>
+                {t.label}
+              </option>
+            ))}
+          </select>
           {customCaps.length === 0 && <div className="muted small pad">직접 만든 capability가 여기에 보입니다.</div>}
           {customCaps.map((spec) => (
             <PaletteItem

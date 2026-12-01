@@ -1,3 +1,4 @@
+import { commonSuffix, schedulePrefs } from './templates';
 import type { PreferenceDef, PrefType } from './types';
 
 let seq = 0;
@@ -52,7 +53,8 @@ export function newPreference(type: PrefType, taken: string[]): PreferenceDef {
 }
 
 /** 자주 쓰는 설정 템플릿. 추가하면 일반 설정과 똑같이 편집된다. */
-export const PREF_PRESETS: { label: string; make: () => Omit<PreferenceDef, 'uid'> }[] = [
+export const PREF_PRESETS: { label: string; make: () => Omit<PreferenceDef, 'uid'> | Omit<PreferenceDef, 'uid'>[] }[] = [
+  { label: '스케줄 (시간 + 요일, 10개)', make: schedulePrefs },
   {
     label: '보고 주기',
     make: () => ({ name: 'reportInterval', title: 'Report interval', description: '상태를 보내는 주기 (초)', required: false, type: 'integer', options: [], min: 10, max: 3600, default: 300 }),
@@ -79,9 +81,15 @@ export const PREF_PRESETS: { label: string; make: () => Omit<PreferenceDef, 'uid
   },
 ];
 
-export function presetToPref(i: number, taken: string[]): PreferenceDef {
-  const base = PREF_PRESETS[i].make();
-  return { ...base, uid: prefUid(), name: uniqueName(base.name, taken) };
+/** 템플릿 → 설정 항목들. 여러 개면 같은 번호를 붙여 묶음을 유지한다. */
+export function presetToPrefs(i: number, taken: string[]): PreferenceDef[] {
+  const made = PREF_PRESETS[i].make();
+  const list = Array.isArray(made) ? made : [made];
+  const suffix = commonSuffix(
+    list.map((p) => p.name),
+    taken,
+  );
+  return list.map((p) => ({ ...p, uid: prefUid(), name: p.name + suffix }));
 }
 
 /** 미리보기 초기값 */

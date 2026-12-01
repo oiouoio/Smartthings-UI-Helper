@@ -1,5 +1,6 @@
 import { customToDef, setterName } from '../model/custom';
 import { luaPrefAccess } from '../model/preferences';
+import { DAYS, isScheduleCap, scheduleGroupsInPrefs } from '../model/templates';
 import type { AttributeDef, CustomCapSpec, PreferenceDef, WidgetDef } from '../model/types';
 
 // 커스텀 capability → SmartThings 정의 JSON / 프레젠테이션 JSON
@@ -202,8 +203,71 @@ export function buildLuaSnippet(specs: CustomCapSpec[], namespace: string, prefs
     lines.push('end', '', '-- Driver 템플릿: lifecycle_handlers = { infoChanged = info_changed }', '');
   }
 
+  lines.push(...scheduleLua(specs, prefs));
+
   lines.push('return {', '  capability_handlers = capability_handlers,');
   if (prefs.length) lines.push('  lifecycle_handlers = { infoChanged = info_changed },');
   lines.push('}', '');
   return lines.join('\n');
+}
+
+/** 스케줄 묶음(설정 화면 또는 커스텀 capability)이 있으면 판단 함수를 만든다 */
+function scheduleLua(specs: CustomCapSpec[], prefs: PreferenceDef[]): string[] {
+  const groups = scheduleGroupsInPrefs(prefs);
+  const caps = specs.filter(isScheduleCap);
+  if (!groups.length && !caps.length) return [];
+  const out = [
+    '---------------------------------------------',
+    '-- 스케줄 도우미',
+    '---------------------------------------------',
+    '-- 주의: 허브의 os.date는 UTC일 수 있습니다. 실제 기기에서 시간대를 꼭 확인하세요.',
+    'local WDAY = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" } -- os.date("*t").wday: 1 = 일요일',
+    '',
+    '-- enabled: boolean, hour/minute: 숫자, days: { Mon = true, ... }',
+    'local function check_schedule(enabled, hour, minute, days)',
+    '  local now = os.date("*t")',
+    '  return enabled == true and now.hour == hour and now.min == minute and days[WDAY[now.wday]] == true',
+    'end',
+    '',
+  ];
+  const fns: string[] = [];
+  for (const g of groups) {
+    const fn = `pref_schedule_due${g ? `_${g}` : ''}`;
+    fns.push(fn);
+    const days = DAYS.map((d) => `${d.short} = p.schedule${d.short}${g}`).join(', ');
+    out.push(
+      `-- 설정 화면 스케줄 (scheduleHour${g} 등)`,
+      `local function ${fn}(device)`,
+      '  local p = device.preferences',
+      `  return check_schedule(p.scheduleEnabled${g}, tonumber(p.scheduleHour${g}), tonumber(p.scheduleMinute${g}),`,
+      `    { ${days} })`,
+      'end',
+      '',
+    );
+  }
+  for (const spec of caps) {
+    const fn = `${spec.key}_due`;
+    fns.push(fn);
+    const days = DAYS.map((d) => `${d.short} = v("${d.full.toLowerCase()}") == "on"`).join(', ');
+    out.push(
+      `-- 상세 화면 스케줄 (${spec.name})`,
+      `local function ${fn}(device, component)`,
+      '  component = component or "main"',
+      `  local function v(attr) return device:get_latest_state(component, ${spec.key}.ID, ${spec.key}[attr].NAME) end`,
+      '  return check_schedule(v("enabled") == "on", tonumber(v("hour")), tonumber(v("minute")),',
+      `    { ${days} })`,
+      'end',
+      '',
+    );
+  }
+  out.push(
+    '-- 매분 확인 예시: init 이벤트에서 등록',
+    '-- device.thread:call_on_schedule(60, function()',
+    `--   if ${fns[0]}(device) then`,
+    '--     -- 여기서 동작 실행',
+    '--   end',
+    '-- end, "schedule-check")',
+    '',
+  );
+  return out;
 }

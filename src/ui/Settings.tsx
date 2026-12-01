@@ -1,7 +1,7 @@
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ChevronLeft, ChevronRight, GripVertical, Plus } from 'lucide-react';
-import { newPreference, PREF_PRESETS, PREF_TYPE_LABEL, PREFERENCE_ID, prefInitial, presetToPref, STANDARD_PREFS, standardRef } from '../model/preferences';
+import { newPreference, PREF_PRESETS, PREF_TYPE_LABEL, PREFERENCE_ID, prefInitial, presetToPrefs, STANDARD_PREFS, standardRef } from '../model/preferences';
 import { useStore } from '../model/store';
 import type { PreferenceDef, PrefType } from '../model/types';
 import { useSim } from '../preview/sim';
@@ -14,6 +14,7 @@ const TYPES: PrefType[] = ['integer', 'number', 'boolean', 'enumeration', 'strin
 export function SettingsControls() {
   const prefs = useStore((s) => s.project.preferences);
   const addPref = useStore((s) => s.addPref);
+  const addPrefs = useStore((s) => s.addPrefs);
   const showToast = useStore((s) => s.showToast);
   const taken = prefs.map((p) => p.name);
   return (
@@ -28,7 +29,7 @@ export function SettingsControls() {
         value=""
         style={{ width: 'auto' }}
         onChange={(e) => {
-          if (e.target.value !== '') addPref(presetToPref(Number(e.target.value), taken));
+          if (e.target.value !== '') addPrefs(presetToPrefs(Number(e.target.value), taken));
         }}
       >
         <option value="">템플릿에서 추가…</option>
