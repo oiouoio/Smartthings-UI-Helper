@@ -1,6 +1,7 @@
 import yaml from 'js-yaml';
 import { CATEGORIES } from '../model/catalog';
 import { CUSTOM_PREFIX, resolveCap } from '../model/custom';
+import { standardRef } from '../model/preferences';
 import { newInstance, normalizeProject, uid } from '../model/store';
 import type { AttrOverride, CapInstance, PreferenceDef, PrefType, Project } from '../model/types';
 
@@ -49,9 +50,7 @@ const PREF_TYPES: PrefType[] = ['integer', 'number', 'boolean', 'enumeration', '
 
 function parsePreference(r: RawPref, i: number): PreferenceDef {
   const uidP = uid('pref');
-  if (r.preferenceId) {
-    return { uid: uidP, name: r.preferenceId, title: r.preferenceId, required: false, type: 'string', options: [], preferenceId: r.preferenceId };
-  }
+  if (r.preferenceId) return standardRef(r.preferenceId, uidP);
   const d = r.definition ?? {};
   const type = PREF_TYPES.includes(r.preferenceType as PrefType) ? (r.preferenceType as PrefType) : 'string';
   return {

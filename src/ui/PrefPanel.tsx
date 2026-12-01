@@ -1,6 +1,6 @@
 import { Plus, Trash2, X } from 'lucide-react';
 import { validatePreference } from '../export/bundle';
-import { changeType, PREF_TYPE_LABEL } from '../model/preferences';
+import { changeType, luaPrefAccess, PREF_TYPE_LABEL, STANDARD_PREFS, standardRef } from '../model/preferences';
 import { useStore } from '../model/store';
 import type { PreferenceDef, PrefType } from '../model/types';
 
@@ -20,12 +20,10 @@ export function PrefPanel({ uid, onBack }: { uid: string; onBack: () => void }) 
         ← 기기 설정
       </button>
       <h3>설정 항목</h3>
-      <div className="muted small mono">device.preferences.{p.name}</div>
+      <div className="muted small mono">{luaPrefAccess(p.name)}</div>
 
-      {p.preferenceId ? (
-        <p className="muted small">
-          SmartThings 표준 설정 <b className="mono">{p.preferenceId}</b>을 참조합니다. 정의는 SmartThings가 갖고 있어서 여기서는 순서만 바꿀 수 있습니다.
-        </p>
+      {p.preferenceId !== undefined ? (
+        <RefFields p={p} set={set} />
       ) : (
         <>
           <label className="field">
@@ -154,5 +152,65 @@ function NumField({ label, value, onChange }: { label: string; value?: number; o
       <span className="field-label">{label}</span>
       <input type="number" value={value ?? ''} onChange={(e) => onChange(num(e.target.value))} />
     </label>
+  );
+}
+
+/** 기본 설정 참조: 내보내는 것은 preferenceId뿐. 나머지는 미리보기용. */
+function RefFields({ p, set }: { p: PreferenceDef; set: (patch: Partial<PreferenceDef>) => void }) {
+  const updatePref = useStore((s) => s.updatePref);
+  const known = STANDARD_PREFS.find((s) => s.id === p.preferenceId);
+  return (
+    <>
+      <p className="muted small">
+        SmartThings가 정의해 둔 설정을 참조합니다. 프로필에는 <span className="mono">preferenceId</span>와 <span className="mono">explicit: true</span>만 들어가고, 제목과 값 범위는 SmartThings가 정합니다.
+      </p>
+      <label className="field">
+        <span className="field-label">preferenceId</span>
+        <select
+          value={known ? p.preferenceId : '__custom'}
+          onChange={(e) => {
+            if (e.target.value !== '__custom') updatePref(p.uid, () => standardRef(e.target.value, p.uid));
+          }}
+        >
+          {STANDARD_PREFS.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label} ({s.id})
+            </option>
+          ))}
+          <option value="__custom">직접 입력</option>
+        </select>
+      </label>
+      {!known && (
+        <label className="field">
+          <span className="field-label">직접 입력한 id</span>
+          <input className="mono" value={p.preferenceId} onChange={(e) => set({ preferenceId: e.target.value.trim(), name: e.target.value.trim() })} />
+          <span className="field-hint">다른 조직의 설정(예: ns.myPref)은 그 조직이 허용해야 쓸 수 있습니다.</span>
+        </label>
+      )}
+
+      <h4>미리보기용 (내보내지 않음)</h4>
+      <label className="field">
+        <span className="field-label">제목</span>
+        <input value={p.title} onChange={(e) => set({ title: e.target.value })} />
+      </label>
+      <label className="field">
+        <span className="field-label">종류</span>
+        <select value={p.type} onChange={(e) => updatePref(p.uid, (x) => ({ ...changeType(x, e.target.value as PrefType), preferenceId: x.preferenceId }))}>
+          {(Object.keys(PREF_TYPE_LABEL) as PrefType[]).map((t) => (
+            <option key={t} value={t}>
+              {PREF_TYPE_LABEL[t]} ({t})
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        type="button"
+        className="wide"
+        title="참조를 끊고 이 항목을 직접 정의합니다"
+        onClick={() => updatePref(p.uid, ({ preferenceId: _id, ...rest }) => ({ ...rest, name: rest.name.replace(/\./g, '') }))}
+      >
+        직접 정의로 바꾸기
+      </button>
+    </>
   );
 }

@@ -54,14 +54,6 @@ export function newPreference(type: PrefType, taken: string[]): PreferenceDef {
 /** 자주 쓰는 설정 템플릿. 추가하면 일반 설정과 똑같이 편집된다. */
 export const PREF_PRESETS: { label: string; make: () => Omit<PreferenceDef, 'uid'> }[] = [
   {
-    label: '온도 보정',
-    make: () => ({ name: 'tempOffset', title: 'Temperature offset', description: '측정 온도에 더할 값 (°C)', required: false, type: 'number', options: [], min: -10, max: 10, default: 0 }),
-  },
-  {
-    label: '습도 보정',
-    make: () => ({ name: 'humidityOffset', title: 'Humidity offset', description: '측정 습도에 더할 값 (%)', required: false, type: 'integer', options: [], min: -20, max: 20, default: 0 }),
-  },
-  {
     label: '보고 주기',
     make: () => ({ name: 'reportInterval', title: 'Report interval', description: '상태를 보내는 주기 (초)', required: false, type: 'integer', options: [], min: 10, max: 3600, default: 300 }),
   },
@@ -99,4 +91,45 @@ export function prefInitial(p: PreferenceDef): string | number | boolean {
   if (p.type === 'enumeration') return p.options[0]?.key ?? '';
   if (p.type === 'string') return '';
   return p.min ?? 0;
+}
+
+// ---- SmartThings 기본 설정 참조 (preferenceId) ----
+// SmartThingsEdgeDrivers 공식 저장소의 profiles/*.yml에서 네임스페이스 없이 쓰이는 것들.
+// 실제 제목·범위는 SmartThings가 정한다. 아래 값은 미리보기용 추정이다.
+
+export interface StandardPref {
+  id: string;
+  label: string; // 목록에 보일 이름
+  preview: Omit<PreferenceDef, 'uid' | 'name' | 'preferenceId' | 'required'>;
+}
+
+const sensitivity = [
+  { key: '0', label: 'Low' },
+  { key: '1', label: 'Medium' },
+  { key: '2', label: 'High' },
+];
+
+export const STANDARD_PREFS: StandardPref[] = [
+  { id: 'tempOffset', label: '온도 보정', preview: { title: 'Temperature offset', type: 'number', options: [], default: 0 } },
+  { id: 'humidityOffset', label: '습도 보정', preview: { title: 'Humidity offset', type: 'number', options: [], default: 0 } },
+  { id: 'reverse', label: '방향 반전 (블라인드)', preview: { title: 'Reverse direction', type: 'boolean', options: [], default: false } },
+  { id: 'presetPosition', label: '프리셋 위치 (블라인드)', preview: { title: 'Preset position', type: 'integer', options: [], min: 0, max: 100, default: 50 } },
+  { id: 'reportingInterval', label: '보고 주기 (분)', preview: { title: 'Reporting interval', type: 'integer', options: [], default: 5 } },
+  { id: 'leakSensitivity', label: '누수 감도', preview: { title: 'Leak sensitivity', type: 'enumeration', options: sensitivity, default: '1' } },
+  { id: 'freezeSensitivity', label: '동결 감도', preview: { title: 'Freeze sensitivity', type: 'enumeration', options: sensitivity, default: '1' } },
+  { id: 'rainSensitivity', label: '강우 감도', preview: { title: 'Rain sensitivity', type: 'enumeration', options: sensitivity, default: '1' } },
+];
+
+export const PREFERENCE_ID = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)?$/;
+
+/** 기본 설정 참조 항목 만들기. 목록에 없는 id면 텍스트 미리보기로 둔다. */
+export function standardRef(id: string, uidOverride?: string): PreferenceDef {
+  const known = STANDARD_PREFS.find((s) => s.id === id);
+  const preview = known?.preview ?? { title: id, type: 'string' as const, options: [] };
+  return { ...preview, uid: uidOverride ?? prefUid(), name: id, required: false, preferenceId: id };
+}
+
+/** 드라이버 Lua에서 읽는 식. 'ns.id'는 대괄호로 읽는다. */
+export function luaPrefAccess(name: string): string {
+  return name.includes('.') ? `device.preferences["${name}"]` : `device.preferences.${name}`;
 }

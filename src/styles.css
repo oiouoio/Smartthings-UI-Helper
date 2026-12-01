@@ -279,3 +279,4 @@ body.is-dragging, body.is-dragging * { user-select: none !important; cursor: gra
 .st-field.wide { width: 100%; text-align: left; padding: 8px 10px; font: inherit; resize: vertical; }
 .req { margin-left: 6px; font-size: 10px; font-weight: 600; color: var(--danger); vertical-align: middle; }
 .issues.inline { margin: 0; }
+.badge { margin-left: 6px; font-size: 10px; font-weight: 600; color: var(--accent); background: rgba(47,111,237,.12); padding: 1px 6px; border-radius: 99px; vertical-align: middle; }

@@ -1,4 +1,5 @@
 import { camelName, customCapId, CUSTOM_PREFIX, resolveCap, setterName } from '../model/custom';
+import { PREFERENCE_ID, STANDARD_PREFS } from '../model/preferences';
 import type { CustomCapSpec, PreferenceDef, Project } from '../model/types';
 import { safeFileName } from './common';
 import { buildCapabilityDefinition, buildCapabilityPresentation, buildLuaSnippet } from './customCapability';
@@ -179,8 +180,15 @@ const PREF_NAME = /^[A-Za-z][A-Za-z0-9]*$/;
 /** 설정 항목 검증 (설정 패널에서도 사용) */
 export function validatePreference(p: PreferenceDef, all: PreferenceDef[] = []): Issue[] {
   const issues: Issue[] = [];
-  if (p.preferenceId) return issues;
   const err = (msg: string) => issues.push({ level: 'error', msg: `설정 '${p.name || '(이름 없음)'}': ${msg}` });
+  if (p.preferenceId !== undefined) {
+    if (!PREFERENCE_ID.test(p.preferenceId)) err('preferenceId 형식이 맞지 않습니다. (예: tempOffset, ns.myPref)');
+    if (all.some((x) => x.uid !== p.uid && x.name === p.name)) err('같은 설정이 이미 있습니다.');
+    if (!STANDARD_PREFS.some((s) => s.id === p.preferenceId)) {
+      issues.push({ level: 'warn', msg: `설정 '${p.name}': 목록에 없는 기본 설정입니다. SmartThings에 실제로 있는 id인지 확인하세요.` });
+    }
+    return issues;
+  }
   if (!PREF_NAME.test(p.name)) err('이름은 영문으로 시작하고 영문/숫자만 쓸 수 있습니다.');
   if (all.some((x) => x.uid !== p.uid && x.name === p.name)) err('이름이 중복됩니다.');
   if (!p.title.trim()) err('제목이 비어 있습니다.');

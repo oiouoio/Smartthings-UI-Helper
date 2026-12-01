@@ -109,9 +109,10 @@ describe('import', () => {
 
 describe('preferences', () => {
   const prefsProject = async () => {
-    const { newPreference, presetToPref } = await import('../model/preferences');
+    const { newPreference } = await import('../model/preferences');
     const p = defaultProject();
-    p.preferences = [presetToPref(0, []), newPreference('enumeration', []), newPreference('boolean', []), newPreference('string', [])];
+    p.preferences = [newPreference('number', []), newPreference('enumeration', []), newPreference('boolean', []), newPreference('string', [])];
+    p.preferences[0] = { ...p.preferences[0], name: 'tempOffset' };
     return p;
   };
 
@@ -153,5 +154,37 @@ describe('preferences', () => {
     const lua = buildFiles(p).find((f) => f.lang === 'lua')!;
     expect(lua.content).toContain('device.preferences.tempOffset');
     expect(lua.content).toContain('infoChanged');
+  });
+});
+
+describe('standard preference refs', () => {
+  it('exports only preferenceId and explicit', async () => {
+    const { standardRef } = await import('../model/preferences');
+    const p = defaultProject();
+    p.preferences = [standardRef('reverse'), standardRef('ns.customThing')];
+    const prof = yaml.load(buildFiles(p)[0].content) as { preferences: unknown[] };
+    expect(prof.preferences).toEqual([
+      { preferenceId: 'reverse', explicit: true },
+      { preferenceId: 'ns.customThing', explicit: true },
+    ]);
+  });
+
+  it('uses catalog for preview and brackets for namespaced Lua access', async () => {
+    const { standardRef } = await import('../model/preferences');
+    expect(standardRef('leakSensitivity')).toMatchObject({ type: 'enumeration', default: '1' });
+    const p = defaultProject();
+    p.preferences = [standardRef('tempOffset'), standardRef('ns.customThing')];
+    const lua = buildFiles(p).find((f) => f.lang === 'lua')!.content;
+    expect(lua).toContain('device.preferences.tempOffset');
+    expect(lua).toContain('device.preferences["ns.customThing"]');
+    expect(lua).toContain('old["ns.customThing"] ~= device.preferences["ns.customThing"]');
+  });
+
+  it('warns on unknown ids and rejects bad ones', async () => {
+    const { standardRef } = await import('../model/preferences');
+    const { validatePreference } = await import('./bundle');
+    expect(validatePreference(standardRef('tempOffset'))).toEqual([]);
+    expect(validatePreference(standardRef('ns.thing')).map((i) => i.level)).toEqual(['warn']);
+    expect(validatePreference({ ...standardRef('x'), preferenceId: 'bad id' }).some((i) => i.level === 'error')).toBe(true);
   });
 });

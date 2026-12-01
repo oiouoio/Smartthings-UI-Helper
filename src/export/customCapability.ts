@@ -1,4 +1,5 @@
 import { customToDef, setterName } from '../model/custom';
+import { luaPrefAccess } from '../model/preferences';
 import type { AttributeDef, CustomCapSpec, PreferenceDef, WidgetDef } from '../model/types';
 
 // 커스텀 capability → SmartThings 정의 JSON / 프레젠테이션 JSON
@@ -186,7 +187,7 @@ export function buildLuaSnippet(specs: CustomCapSpec[], namespace: string, prefs
 
   if (prefs.length) {
     lines.push('---------------------------------------------', '-- 설정 화면 (preferences)', '---------------------------------------------', '-- 읽기:');
-    for (const p of prefs) lines.push(`--   device.preferences.${p.name}  -- ${p.title} (${p.type})`);
+    for (const p of prefs) lines.push(`--   ${luaPrefAccess(p.name)}  -- ${p.title}${p.preferenceId ? ' (preferenceId 참조)' : ` (${p.type})`}`);
     lines.push(
       '',
       '-- 사용자가 설정을 바꾸면 infoChanged가 온다',
@@ -194,7 +195,7 @@ export function buildLuaSnippet(specs: CustomCapSpec[], namespace: string, prefs
       '  local old = args.old_st_store.preferences',
     );
     for (const p of prefs) {
-      lines.push(`  if old.${p.name} ~= device.preferences.${p.name} then`);
+      lines.push(`  if ${luaPrefAccess(p.name).replace('device.preferences', 'old')} ~= ${luaPrefAccess(p.name)} then`);
       lines.push(`    -- ${p.title} 변경 처리`);
       lines.push('  end');
     }

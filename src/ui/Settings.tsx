@@ -1,7 +1,7 @@
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ChevronLeft, ChevronRight, GripVertical, Plus } from 'lucide-react';
-import { newPreference, PREF_PRESETS, PREF_TYPE_LABEL, prefInitial, presetToPref } from '../model/preferences';
+import { newPreference, PREF_PRESETS, PREF_TYPE_LABEL, PREFERENCE_ID, prefInitial, presetToPref, STANDARD_PREFS, standardRef } from '../model/preferences';
 import { useStore } from '../model/store';
 import type { PreferenceDef, PrefType } from '../model/types';
 import { useSim } from '../preview/sim';
@@ -14,6 +14,7 @@ const TYPES: PrefType[] = ['integer', 'number', 'boolean', 'enumeration', 'strin
 export function SettingsControls() {
   const prefs = useStore((s) => s.project.preferences);
   const addPref = useStore((s) => s.addPref);
+  const showToast = useStore((s) => s.showToast);
   const taken = prefs.map((p) => p.name);
   return (
     <div className="dash-controls">
@@ -36,6 +37,28 @@ export function SettingsControls() {
             {p.label}
           </option>
         ))}
+      </select>
+      <select
+        value=""
+        style={{ width: 'auto' }}
+        title="SmartThings가 정의해 둔 설정을 preferenceId로 참조합니다"
+        onChange={(e) => {
+          const v = e.target.value;
+          if (!v) return;
+          const id = v === '__custom' ? window.prompt('preferenceId를 입력하세요. (예: tempOffset, ns.myPref)')?.trim() : v;
+          if (!id) return;
+          if (!PREFERENCE_ID.test(id)) return showToast('preferenceId 형식이 맞지 않습니다.');
+          if (taken.includes(id)) return showToast(`'${id}'는 이미 있습니다.`);
+          addPref(standardRef(id));
+        }}
+      >
+        <option value="">기본 설정 참조…</option>
+        {STANDARD_PREFS.map((s) => (
+          <option key={s.id} value={s.id} disabled={taken.includes(s.id)}>
+            {s.label} ({s.id})
+          </option>
+        ))}
+        <option value="__custom">직접 입력…</option>
       </select>
     </div>
   );
@@ -117,20 +140,10 @@ function PrefBody({ pref: p, v, set, editing }: { pref: PreferenceDef; v: string
     <div className="st-label">
       {p.title}
       {editing && p.required && <span className="req">필수</span>}
+      {editing && p.preferenceId && <span className="badge">기본 설정</span>}
     </div>
   );
   const desc = p.description ? <div className="st-sub">{p.description}</div> : null;
-
-  if (p.preferenceId) {
-    return (
-      <div className="st-pref-body">
-        <div>
-          {title}
-          <div className="st-sub">SmartThings 표준 설정 (preferenceId)</div>
-        </div>
-      </div>
-    );
-  }
 
   switch (p.type) {
     case 'boolean':

@@ -3,6 +3,10 @@
 SmartThings Edge 드라이버의 앱 화면을 미리 구상하는 웹 도구입니다.
 capability를 끌어다 놓아 화면을 만들고, 드라이버에 바로 넣을 파일로 내보냅니다.
 
+## 사용
+
+https://oiouoio.github.io/Smartthings-UI-Helper/ 에서 바로 쓸 수 있습니다. (`main`에 푸시하면 자동 배포)
+
 ## 실행
 
 ```sh
@@ -46,7 +50,10 @@ SmartThings 앱은 capability를 **위에서 아래로 쌓아서** 그립니다.
 
 `설정` 탭에서 항목을 추가하고 끌어서 순서를 바꿉니다. 자주 쓰는 항목(온도 보정, 보고 주기 등)은 템플릿으로 바로 넣을 수 있습니다.
 드라이버에서는 `device.preferences.<이름>`으로 읽고, 값이 바뀌면 `infoChanged` 이벤트가 옵니다.
-기존 프로필의 `preferenceId`(SmartThings 표준 설정 참조) 항목은 그대로 보존됩니다.
+**기본 설정 참조**: SmartThings가 정의해 둔 설정(`tempOffset`, `reverse`, `leakSensitivity` 등)은 `기본 설정 참조…`로 넣습니다.
+프로필에는 `preferenceId`와 `explicit: true`만 들어갑니다. 목록은 SmartThings 공식 드라이버에서 실제로 쓰는 것을 모았고, 목록에 없는 id도 직접 입력할 수 있습니다.
+미리보기의 제목·범위는 추정값입니다. 범위를 직접 정하고 싶으면 `직접 정의로 바꾸기`를 누르세요.
+`ns.myPref`처럼 네임스페이스가 붙은 설정은 Lua에서 `device.preferences["ns.myPref"]`로 읽습니다.
 
 ## Export 결과 (ZIP)
 
