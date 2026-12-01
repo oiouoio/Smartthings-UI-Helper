@@ -1,0 +1,72 @@
+# SmartThings UI Helper
+
+SmartThings Edge 드라이버의 앱 화면을 미리 구상하는 웹 도구입니다.
+capability를 끌어다 놓아 화면을 만들고, 드라이버에 바로 넣을 파일로 내보냅니다.
+
+## 실행
+
+```sh
+npm install
+npm run dev      # 개발 서버
+npm run build    # dist/ 에 정적 파일 생성 (아무 웹 서버에 올리면 됨)
+npm test         # export 로직 테스트
+```
+
+PC·태블릿 같은 큰 화면을 기준으로 만들었습니다.
+
+## 기본 개념
+
+SmartThings 앱은 capability를 **위에서 아래로 쌓아서** 그립니다. 자유 배치(x/y)는 안 됩니다.
+그래서 이 도구에서 정하는 것은 다음과 같습니다.
+
+| 정하는 것 | 결과 파일 |
+| --- | --- |
+| 컴포넌트(main, sub…)와 그 안의 capability 순서 | 프로필 YAML, device-config `detailView` |
+| 상세 화면 표시 여부 | device-config `detailView` |
+| 대시보드 상태 문구 / 버튼 | device-config `dashboard` |
+| 자동화 조건 / 동작에 쓸지 | device-config `automation` |
+| 값 범위·허용값 제한 | 프로필 `config.values` (+ device-config `values`) |
+| 커스텀 capability (속성, 표시 방식, 버튼) | capability 정의 JSON + 프레젠테이션 JSON |
+
+표준·커스텀 capability 모두 **같은 구조(속성 + 위젯)** 로 표현합니다.
+미리보기와 export는 이 구조 하나에서 규칙으로 만들어집니다. (`src/model/types.ts`)
+
+## 화면
+
+- **왼쪽 팔레트**: 표준 capability와 직접 만든 커스텀 capability. 끌어다 놓거나 `+`로 추가.
+- **가운데 캔버스**: 상세 화면 / 대시보드 / 자동화 탭. 편집·미리보기, 폰·태블릿, 라이트·다크 전환.
+- **오른쪽 패널**: 기기 설정, 컴포넌트, 선택한 capability 설정.
+
+단축키: `Ctrl+Z` 되돌리기, `Ctrl+Shift+Z` 다시하기, `Delete` 선택 항목 빼기.
+작업은 브라우저에 자동 저장됩니다. `저장`으로 프로젝트 파일을 받고 `열기`로 다시 엽니다.
+`열기`는 기존 드라이버의 `profiles/*.yml`도 읽을 수 있습니다.
+
+## Export 결과 (ZIP)
+
+```
+profiles/<name>.yml                         프로필
+presentation/<name>.device-config.json      화면 구성 (vid 발급용)
+capabilities/<id>.json                      커스텀 capability 정의
+capabilities/<id>.presentation.json         커스텀 capability 프레젠테이션
+src/custom_capabilities_example.lua         Lua 사용 예시
+SETUP.md                                    CLI 등록 순서
+project.st-ui.json                          다시 편집할 때 여는 파일
+```
+
+등록 순서는 `SETUP.md`에 들어 있습니다. 요약:
+
+1. `smartthings capabilities:create` / `capabilities:presentation:create` (커스텀이 있을 때)
+2. `smartthings presentation:device-config:create` → `vid` 받기
+3. 받은 `vid`를 Export 창에 넣거나 프로필 `metadata.vid`에 넣기
+4. `smartthings edge:drivers:package` 후 설치
+
+## 구조
+
+```
+src/model/     데이터 모델, 표준 capability 카탈로그, 상태 저장소
+src/export/    프로필 / device-config / 커스텀 capability 생성, 검증, 가져오기
+src/preview/   SmartThings 앱 모양 위젯
+src/ui/        팔레트, 캔버스, 패널, 대화상자
+```
+
+표준 capability를 더 넣으려면 `src/model/catalog.ts`에 한 줄씩 추가하면 됩니다.
