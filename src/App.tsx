@@ -46,6 +46,7 @@ export default function App() {
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         const sel = useStore.getState().selection;
         if (sel.kind === 'cap') useStore.getState().removeCap(sel.uid);
+        if (sel.kind === 'pref') useStore.getState().removePref(sel.uid);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -72,6 +73,13 @@ export default function App() {
     drag.set({ activeId: undefined, overId: undefined });
     if (!over) return;
     const a = active.data.current as { type: string; capId?: string } | undefined;
+    // 설정 항목 순서 바꾸기
+    if (a?.type === 'pref') {
+      const prefs = useStore.getState().project.preferences;
+      const to = prefs.findIndex((x) => x.uid === over.id);
+      if (to >= 0) useStore.getState().movePref(String(active.id), to);
+      return;
+    }
     const o = over.data.current as { type: string; compUid: string } | undefined;
     if (!a || !o) return;
 

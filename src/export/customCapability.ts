@@ -1,5 +1,5 @@
 import { customToDef, setterName } from '../model/custom';
-import type { AttributeDef, CustomCapSpec, WidgetDef } from '../model/types';
+import type { AttributeDef, CustomCapSpec, PreferenceDef, WidgetDef } from '../model/types';
 
 // 커스텀 capability → SmartThings 정의 JSON / 프레젠테이션 JSON
 // 모든 출력은 CapabilityDef(공통 구조)에서 규칙으로 만든다.
@@ -152,34 +152,57 @@ export function buildCapabilityPresentation(spec: CustomCapSpec, capId: string):
   };
 }
 
-/** Edge 드라이버(Lua)에서 쓰는 예시 코드 */
-export function buildLuaSnippet(specs: CustomCapSpec[], namespace: string): string {
-  const lines: string[] = ['-- 커스텀 capability 사용 예시 (자동 생성)', 'local capabilities = require "st.capabilities"', ''];
-  for (const spec of specs) {
-    const id = `${namespace || 'namespace'}.${spec.key}`;
-    const v = spec.key;
-    lines.push(`local ${v} = capabilities["${id}"]`);
-  }
-  lines.push('', '-- 상태 보내기 (기기 → 앱)');
-  for (const spec of specs) {
-    for (const a of spec.attributes) {
-      const sample = a.type === 'string' ? `"${a.enum[0]?.key ?? 'text'}"` : String(a.min ?? 0);
-      const unit = a.unit ? `, unit = "${a.unit}"` : '';
-      lines.push(`-- device:emit_event(${spec.key}.${a.name}({ value = ${sample}${unit} }))`);
+/** Edge 드라이버(Lua)에서 쓰는 예시 코드: 커스텀 capability + 설정값 */
+export function buildLuaSnippet(specs: CustomCapSpec[], namespace: string, prefs: PreferenceDef[] = []): string {
+  const lines: string[] = ['-- SmartThings UI Helper가 만든 예시 코드', 'local capabilities = require "st.capabilities"', ''];
+
+  if (specs.length) {
+    lines.push('---------------------------------------------', '-- 커스텀 capability', '---------------------------------------------');
+    for (const spec of specs) lines.push(`local ${spec.key} = capabilities["${namespace || 'namespace'}.${spec.key}"]`);
+    lines.push('', '-- 상태 보내기 (기기 → 앱)');
+    for (const spec of specs) {
+      for (const a of spec.attributes) {
+        const sample = a.type === 'string' ? `"${a.enum[0]?.key ?? 'text'}"` : String(a.min ?? 0);
+        const unit = a.unit ? `, unit = "${a.unit}"` : '';
+        lines.push(`-- device:emit_event(${spec.key}.${a.name}({ value = ${sample}${unit} }))`);
+      }
     }
-  }
-  lines.push('', '-- 명령 받기 (앱 → 기기): Driver 템플릿의 capability_handlers에 추가', 'local capability_handlers = {');
-  for (const spec of specs) {
-    const cmds = [...spec.attributes.filter((a) => a.settable).map((a) => setterName(a.name)), ...spec.buttons.map((b) => b.command)];
-    if (!cmds.length) continue;
-    lines.push(`  [${spec.key}.ID] = {`);
-    for (const c of cmds) {
-      lines.push(`    [${spec.key}.commands.${c}.NAME] = function(driver, device, command)`);
-      lines.push(`      -- command.args.value 로 값을 받는다 (인자 없는 명령은 없음)`);
-      lines.push('    end,');
+    lines.push('', '-- 명령 받기 (앱 → 기기): Driver 템플릿의 capability_handlers에 넣는다', 'local capability_handlers = {');
+    for (const spec of specs) {
+      const cmds = [...spec.attributes.filter((a) => a.settable).map((a) => setterName(a.name)), ...spec.buttons.map((b) => b.command)];
+      if (!cmds.length) continue;
+      lines.push(`  [${spec.key}.ID] = {`);
+      for (const c of cmds) {
+        lines.push(`    [${spec.key}.commands.${c}.NAME] = function(driver, device, command)`);
+        lines.push('      -- command.args.value 로 값을 받는다 (인자 없는 명령은 없음)');
+        lines.push('    end,');
+      }
+      lines.push('  },');
     }
-    lines.push('  },');
+    lines.push('}', '');
+  } else {
+    lines.push('local capability_handlers = {}', '');
   }
-  lines.push('}', '', 'return capability_handlers', '');
+
+  if (prefs.length) {
+    lines.push('---------------------------------------------', '-- 설정 화면 (preferences)', '---------------------------------------------', '-- 읽기:');
+    for (const p of prefs) lines.push(`--   device.preferences.${p.name}  -- ${p.title} (${p.type})`);
+    lines.push(
+      '',
+      '-- 사용자가 설정을 바꾸면 infoChanged가 온다',
+      'local function info_changed(driver, device, event, args)',
+      '  local old = args.old_st_store.preferences',
+    );
+    for (const p of prefs) {
+      lines.push(`  if old.${p.name} ~= device.preferences.${p.name} then`);
+      lines.push(`    -- ${p.title} 변경 처리`);
+      lines.push('  end');
+    }
+    lines.push('end', '', '-- Driver 템플릿: lifecycle_handlers = { infoChanged = info_changed }', '');
+  }
+
+  lines.push('return {', '  capability_handlers = capability_handlers,');
+  if (prefs.length) lines.push('  lifecycle_handlers = { infoChanged = info_changed },');
+  lines.push('}', '');
   return lines.join('\n');
 }

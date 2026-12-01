@@ -1,16 +1,16 @@
 import yaml from 'js-yaml';
 import { CATEGORIES } from '../model/catalog';
 import { CUSTOM_PREFIX, resolveCap } from '../model/custom';
-import { newInstance, uid } from '../model/store';
-import type { AttrOverride, CapInstance, Project } from '../model/types';
+import { newInstance, normalizeProject, uid } from '../model/store';
+import type { AttrOverride, CapInstance, PreferenceDef, PrefType, Project } from '../model/types';
 
 /** 프로젝트 JSON 또는 프로필 YAML을 읽어서 프로젝트로 만든다 */
 export function importText(text: string, current: Project): Project {
   const trimmed = text.trim();
   if (trimmed.startsWith('{')) {
     const p = JSON.parse(trimmed) as Project;
-    if (!Array.isArray(p.components) || !Array.isArray(p.customCaps)) throw new Error('프로젝트 파일 형식이 아닙니다.');
-    return p;
+    if (!Array.isArray(p.components)) throw new Error('프로젝트 파일 형식이 아닙니다.');
+    return normalizeProject(p);
   }
   return importProfile(trimmed, current);
 }
@@ -24,6 +24,51 @@ interface RawProfile {
   name?: string;
   components?: { id: string; label?: string; capabilities?: RawCap[]; categories?: { name: string }[] }[];
   metadata?: { deviceType?: string; ocfDeviceType?: string; mnmn?: string };
+  preferences?: RawPref[];
+}
+
+interface RawPref {
+  name?: string;
+  title?: string;
+  description?: string;
+  required?: boolean;
+  preferenceType?: string;
+  preferenceId?: string;
+  definition?: {
+    minimum?: number;
+    maximum?: number;
+    options?: Record<string, string>;
+    stringType?: 'text' | 'paragraph' | 'password';
+    minLength?: number;
+    maxLength?: number;
+    default?: string | number | boolean;
+  };
+}
+
+const PREF_TYPES: PrefType[] = ['integer', 'number', 'boolean', 'enumeration', 'string'];
+
+function parsePreference(r: RawPref, i: number): PreferenceDef {
+  const uidP = uid('pref');
+  if (r.preferenceId) {
+    return { uid: uidP, name: r.preferenceId, title: r.preferenceId, required: false, type: 'string', options: [], preferenceId: r.preferenceId };
+  }
+  const d = r.definition ?? {};
+  const type = PREF_TYPES.includes(r.preferenceType as PrefType) ? (r.preferenceType as PrefType) : 'string';
+  return {
+    uid: uidP,
+    name: r.name ?? `pref${i + 1}`,
+    title: r.title ?? r.name ?? `Preference ${i + 1}`,
+    description: r.description,
+    required: !!r.required,
+    type,
+    min: d.minimum,
+    max: d.maximum,
+    options: Object.entries(d.options ?? {}).map(([key, label]) => ({ key, label: String(label) })),
+    stringType: d.stringType,
+    minLength: d.minLength,
+    maxLength: d.maxLength,
+    default: type === 'enumeration' && d.default !== undefined ? String(d.default) : d.default,
+  };
 }
 
 /** 기존 profiles/*.yml 가져오기. 커스텀 capability 정의는 편집기에 있는 것과 이름이 맞으면 연결한다. */
@@ -39,6 +84,7 @@ export function importProfile(text: string, current: Project): Project {
     ocfDeviceType: raw.metadata?.ocfDeviceType ?? CATEGORIES.find((c) => c.name === category)?.ocf ?? 'oic.wk.d',
     mnmn: raw.metadata?.mnmn ?? 'SmartThingsCommunity',
     components: [],
+    preferences: (raw.preferences ?? []).map(parsePreference),
     dashboard: {},
   };
 

@@ -27,6 +27,7 @@ SmartThings 앱은 capability를 **위에서 아래로 쌓아서** 그립니다.
 | 자동화 조건 / 동작에 쓸지 | device-config `automation` |
 | 값 범위·허용값 제한 | 프로필 `config.values` (+ device-config `values`) |
 | 커스텀 capability (속성, 표시 방식, 버튼) | capability 정의 JSON + 프레젠테이션 JSON |
+| 설정 화면 항목 (정수, 실수, 켜기/끄기, 선택, 텍스트) | 프로필 `preferences` |
 
 표준·커스텀 capability 모두 **같은 구조(속성 + 위젯)** 로 표현합니다.
 미리보기와 export는 이 구조 하나에서 규칙으로 만들어집니다. (`src/model/types.ts`)
@@ -34,12 +35,18 @@ SmartThings 앱은 capability를 **위에서 아래로 쌓아서** 그립니다.
 ## 화면
 
 - **왼쪽 팔레트**: 표준 capability와 직접 만든 커스텀 capability. 끌어다 놓거나 `+`로 추가.
-- **가운데 캔버스**: 상세 화면 / 대시보드 / 자동화 탭. 편집·미리보기, 폰·태블릿, 라이트·다크 전환.
+- **가운데 캔버스**: 상세 화면 / 대시보드 / 자동화 / 설정 탭. 편집·미리보기, 폰·태블릿, 라이트·다크 전환.
 - **오른쪽 패널**: 기기 설정, 컴포넌트, 선택한 capability 설정.
 
 단축키: `Ctrl+Z` 되돌리기, `Ctrl+Shift+Z` 다시하기, `Delete` 선택 항목 빼기.
 작업은 브라우저에 자동 저장됩니다. `저장`으로 프로젝트 파일을 받고 `열기`로 다시 엽니다.
-`열기`는 기존 드라이버의 `profiles/*.yml`도 읽을 수 있습니다.
+`열기`는 기존 드라이버의 `profiles/*.yml`도 읽을 수 있습니다. (설정 항목 포함)
+
+## 설정 화면 (preferences)
+
+`설정` 탭에서 항목을 추가하고 끌어서 순서를 바꿉니다. 자주 쓰는 항목(온도 보정, 보고 주기 등)은 템플릿으로 바로 넣을 수 있습니다.
+드라이버에서는 `device.preferences.<이름>`으로 읽고, 값이 바뀌면 `infoChanged` 이벤트가 옵니다.
+기존 프로필의 `preferenceId`(SmartThings 표준 설정 참조) 항목은 그대로 보존됩니다.
 
 ## Export 결과 (ZIP)
 
@@ -48,7 +55,7 @@ profiles/<name>.yml                         프로필
 presentation/<name>.device-config.json      화면 구성 (vid 발급용)
 capabilities/<id>.json                      커스텀 capability 정의
 capabilities/<id>.presentation.json         커스텀 capability 프레젠테이션
-src/custom_capabilities_example.lua         Lua 사용 예시
+src/ui_helper_example.lua                   Lua 예시 (커스텀 명령 처리, 설정값 읽기·변경 감지)
 SETUP.md                                    CLI 등록 순서
 project.st-ui.json                          다시 편집할 때 여는 파일
 ```

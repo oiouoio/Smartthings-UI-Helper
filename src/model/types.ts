@@ -133,5 +133,31 @@ export interface Project {
   namespace: string;
   components: ComponentNode[];
   customCaps: CustomCapSpec[];
+  preferences: PreferenceDef[];
   dashboard: { state?: DashboardRef; action?: DashboardRef };
+}
+
+// ---- 설정 화면 (profile preferences) ----
+
+export type PrefType = 'integer' | 'number' | 'boolean' | 'enumeration' | 'string';
+
+export interface PreferenceDef {
+  uid: string;
+  name: string; // device.preferences.<name>
+  title: string;
+  description?: string;
+  required: boolean;
+  type: PrefType;
+  /** integer / number */
+  min?: number;
+  max?: number;
+  /** enumeration */
+  options: EnumOption[];
+  /** string */
+  stringType?: 'text' | 'paragraph' | 'password';
+  minLength?: number;
+  maxLength?: number;
+  default?: string | number | boolean;
+  /** SmartThings 표준 설정 참조 (있으면 정의 없이 `preferenceId`로 내보냄) */
+  preferenceId?: string;
 }

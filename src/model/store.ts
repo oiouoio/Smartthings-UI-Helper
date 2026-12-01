@@ -2,9 +2,9 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { CATEGORIES } from './catalog';
 import { CUSTOM_PREFIX, resolveCap } from './custom';
-import type { CapInstance, ComponentNode, CustomCapSpec, Project } from './types';
+import type { CapInstance, ComponentNode, CustomCapSpec, PreferenceDef, Project } from './types';
 
-export type Selection = { kind: 'none' } | { kind: 'component'; uid: string } | { kind: 'cap'; uid: string };
+export type Selection = { kind: 'none' } | { kind: 'component'; uid: string } | { kind: 'cap'; uid: string } | { kind: 'pref'; uid: string };
 
 let seq = 0;
 export const uid = (p: string) => `${p}_${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -31,6 +31,7 @@ export function defaultProject(): Project {
     namespace: '',
     components: [],
     customCaps: [],
+    preferences: [],
     dashboard: {},
   };
   const caps = ['switch', 'switchLevel', 'colorTemperature', 'refresh'].map((id) => newInstance(id, p));
@@ -87,6 +88,16 @@ interface State {
 
   setDashboard(kind: 'state' | 'action', capUid?: string): void;
   loadProject(p: Project): void;
+
+  addPref(pref: PreferenceDef): void;
+  updatePref(uid: string, patch: Partial<PreferenceDef> | ((p: PreferenceDef) => PreferenceDef)): void;
+  removePref(uid: string): void;
+  movePref(uid: string, toIndex: number): void;
+}
+
+/** 예전 버전에서 저장된 프로젝트 보정 */
+export function normalizeProject(p: Project): Project {
+  return { ...p, preferences: p.preferences ?? [], customCaps: p.customCaps ?? [], dashboard: p.dashboard ?? {} };
 }
 
 const HISTORY = 100;
@@ -238,14 +249,41 @@ export const useStore = create<State>()(
         get().commit((p) => ({ ...p, dashboard: { ...p.dashboard, [kind]: capUid ? { capUid } : undefined } })),
 
       loadProject: (project) => {
-        get().commit(() => project);
+        get().commit(() => normalizeProject(project));
         set({ selection: { kind: 'none' } });
       },
+
+      addPref: (pref) => {
+        get().commit((p) => ({ ...p, preferences: [...p.preferences, pref] }));
+        set({ selection: { kind: 'pref', uid: pref.uid } });
+      },
+      updatePref: (uid, patch) =>
+        get().commit((p) => ({
+          ...p,
+          preferences: p.preferences.map((x) => (x.uid !== uid ? x : typeof patch === 'function' ? patch(x) : { ...x, ...patch })),
+        })),
+      removePref: (uid) => {
+        get().commit((p) => ({ ...p, preferences: p.preferences.filter((x) => x.uid !== uid) }));
+        set({ selection: { kind: 'none' } });
+      },
+      movePref: (uid, toIndex) =>
+        get().commit((p) => {
+          const from = p.preferences.findIndex((x) => x.uid === uid);
+          if (from < 0 || from === toIndex) return p;
+          const list = [...p.preferences];
+          const [item] = list.splice(from, 1);
+          list.splice(toIndex, 0, item);
+          return { ...p, preferences: list };
+        }),
     }),
     {
       name: 'st-ui-helper',
-      version: 1,
+      version: 2,
       partialize: (s) => ({ project: s.project }),
+      migrate: (state) => {
+        const s = state as { project?: Project };
+        return s.project ? { ...s, project: normalizeProject(s.project) } : s;
+      },
     },
   ),
 );

@@ -162,7 +162,7 @@ button.wide { width: 100%; justify-content: center; }
 }
 .device.phone { width: 390px; }
 .device.tablet { width: 820px; }
-.device.preview { border-width: 0; border-radius: 16px; box-shadow: none; min-height: 0; }
+.device.embed { border-width: 0; border-radius: 16px; box-shadow: none; min-height: 0; }
 
 .st-screen { padding: 8px 16px 24px; }
 .st-header { display: grid; grid-template-columns: 28px 1fr 28px; align-items: center; height: 52px; }
@@ -262,3 +262,20 @@ button.wide { width: 100%; justify-content: center; }
 
 /* 드래그 중 글자 선택 막기 */
 body.is-dragging, body.is-dragging * { user-select: none !important; cursor: grabbing !important; }
+
+/* 설정 화면 */
+.st-group { background: var(--st-card); border-radius: 20px; overflow: hidden; }
+.edit .st-group { overflow: visible; }
+.st-pref { border-radius: 0; flex-direction: row; align-items: stretch; gap: 0; background: var(--st-card); }
+.st-pref + .st-pref { border-top: 1px solid var(--st-line); }
+.st-group .st-pref:first-child { border-radius: 20px 20px 0 0; }
+.st-group .st-pref:last-child { border-radius: 0 0 20px 20px; }
+.st-group .st-pref:only-child { border-radius: 20px; }
+.edit .st-pref.cap { outline-offset: -2px; }
+.pref-handle { display: flex; align-items: center; padding-left: 8px; color: var(--st-sub); cursor: grab; touch-action: none; }
+.st-pref-body { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; position: relative; min-width: 0; }
+.st-pref-body.col { flex-direction: column; align-items: stretch; }
+.st-pref-body .st-sub + .st-sub { margin-top: 2px; }
+.st-field.wide { width: 100%; text-align: left; padding: 8px 10px; font: inherit; resize: vertical; }
+.req { margin-left: 6px; font-size: 10px; font-weight: 600; color: var(--danger); vertical-align: middle; }
+.issues.inline { margin: 0; }

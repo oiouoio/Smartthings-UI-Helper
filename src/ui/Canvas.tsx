@@ -8,6 +8,7 @@ import { resolveCap } from '../model/custom';
 import { findCap, useStore } from '../model/store';
 import type { CapabilityDef, CapInstance, ComponentNode, Project } from '../model/types';
 import { CategoryIcon } from '../preview/icons';
+import { SettingsControls, SettingsView } from './Settings';
 import { simFor, useSim } from '../preview/sim';
 import { fillTemplate, PowerButton, Widget } from '../preview/Widget';
 import { useDrag, useUi, type Tab } from './uiStore';
@@ -47,6 +48,7 @@ export function Canvas() {
             ['detail', '상세 화면'],
             ['dashboard', '대시보드'],
             ['automation', '자동화'],
+            ['settings', '설정'],
           ]}
         />
         <div className="spacer" />
@@ -55,11 +57,13 @@ export function Canvas() {
         <Seg value={ui.theme} onChange={(theme) => ui.set({ theme })} options={[['light', '라이트'], ['dark', '다크']]} />
       </div>
       {ui.tab === 'dashboard' && <DashboardControls />}
+      {ui.tab === 'settings' && <SettingsControls />}
       <div className="canvas-scroll">
         <div className={`device ${ui.frame} st-${ui.theme} ${ui.mode}`}>
           {ui.tab === 'detail' && <DetailView />}
           {ui.tab === 'dashboard' && <DashboardView />}
           {ui.tab === 'automation' && <AutomationView />}
+          {ui.tab === 'settings' && <SettingsView />}
         </div>
       </div>
     </main>

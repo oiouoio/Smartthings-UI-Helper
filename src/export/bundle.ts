@@ -1,5 +1,5 @@
 import { camelName, customCapId, CUSTOM_PREFIX, resolveCap, setterName } from '../model/custom';
-import type { CustomCapSpec, Project } from '../model/types';
+import type { CustomCapSpec, PreferenceDef, Project } from '../model/types';
 import { safeFileName } from './common';
 import { buildCapabilityDefinition, buildCapabilityPresentation, buildLuaSnippet } from './customCapability';
 import { buildDeviceConfig } from './deviceConfig';
@@ -37,8 +37,8 @@ export function buildFiles(p: Project, vid?: string): ExportFile[] {
       title: `${spec.name} 프레젠테이션`,
     });
   }
-  if (customs.length) {
-    files.push({ path: 'src/custom_capabilities_example.lua', content: buildLuaSnippet(customs, p.namespace), lang: 'lua', title: 'Lua 예시' });
+  if (customs.length || p.preferences.length) {
+    files.push({ path: 'src/ui_helper_example.lua', content: buildLuaSnippet(customs, p.namespace, p.preferences), lang: 'lua', title: 'Lua 예시' });
   }
   files.push({ path: 'SETUP.md', content: buildGuide(p, files), lang: 'markdown', title: 'CLI 등록 순서' });
   return files;
@@ -141,6 +141,7 @@ export function validate(p: Project): Issue[] {
     keys.add(spec.key);
     issues.push(...validateCustomCap(spec));
   }
+  for (const pref of p.preferences) issues.push(...validatePreference(pref, p.preferences));
   return issues;
 }
 
@@ -169,6 +170,40 @@ export function validateCustomCap(s: CustomCapSpec): Issue[] {
     if (!ATTR_NAME.test(b.command)) err(`버튼 명령 '${b.command}'은 camelCase여야 합니다.`);
     if (cmds.has(b.command)) err(`명령 '${b.command}'이 중복됩니다.`);
     cmds.add(b.command);
+  }
+  return issues;
+}
+
+const PREF_NAME = /^[A-Za-z][A-Za-z0-9]*$/;
+
+/** 설정 항목 검증 (설정 패널에서도 사용) */
+export function validatePreference(p: PreferenceDef, all: PreferenceDef[] = []): Issue[] {
+  const issues: Issue[] = [];
+  if (p.preferenceId) return issues;
+  const err = (msg: string) => issues.push({ level: 'error', msg: `설정 '${p.name || '(이름 없음)'}': ${msg}` });
+  if (!PREF_NAME.test(p.name)) err('이름은 영문으로 시작하고 영문/숫자만 쓸 수 있습니다.');
+  if (all.some((x) => x.uid !== p.uid && x.name === p.name)) err('이름이 중복됩니다.');
+  if (!p.title.trim()) err('제목이 비어 있습니다.');
+
+  if (p.type === 'integer' || p.type === 'number') {
+    const ints = [p.min, p.max, p.default].filter((v) => v !== undefined) as number[];
+    if (p.type === 'integer' && ints.some((v) => !Number.isInteger(v))) err('정수 설정에 소수가 있습니다.');
+    if (p.min !== undefined && p.max !== undefined && p.min >= p.max) err('최소값이 최대값보다 작아야 합니다.');
+    if (typeof p.default === 'number' && ((p.min !== undefined && p.default < p.min) || (p.max !== undefined && p.default > p.max))) {
+      err('기본값이 범위를 벗어납니다.');
+    }
+  }
+  if (p.type === 'enumeration') {
+    const keys = p.options.map((o) => o.key);
+    if (!keys.length) err('선택지가 없습니다.');
+    if (keys.some((k) => !k.trim())) err('빈 선택지 값이 있습니다.');
+    if (new Set(keys).size !== keys.length) err('선택지 값이 중복됩니다.');
+    if (p.default !== undefined && !keys.includes(String(p.default))) err('기본값이 선택지에 없습니다.');
+  }
+  if (p.type === 'string') {
+    if (p.minLength !== undefined && p.maxLength !== undefined && p.minLength > p.maxLength) err('최소 길이가 최대 길이보다 큽니다.');
+    const len = String(p.default ?? '').length;
+    if (len && p.maxLength !== undefined && len > p.maxLength) err('기본값이 최대 길이보다 깁니다.');
   }
   return issues;
 }

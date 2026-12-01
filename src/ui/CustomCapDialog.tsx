@@ -230,7 +230,7 @@ export function CustomCapDialog({ initial, onClose }: { initial?: CustomCapSpec;
 
           <div className="cc-preview">
             <div className="muted small">미리보기</div>
-            <div className="device phone st-light preview">
+            <div className="device phone st-light embed">
               <div className="st-screen">
                 <div className="st-cards single">
                   {def.widgets.map((w, i) => (

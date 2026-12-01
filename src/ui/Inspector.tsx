@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { CATEGORIES } from '../model/catalog';
 import { CUSTOM_PREFIX, resolveCap } from '../model/custom';
 import { findCap, useStore } from '../model/store';
+import { PrefPanel } from './PrefPanel';
 import type { AttrOverride, AttributeDef, CustomCapSpec } from '../model/types';
 
 const num = (s: string) => (s.trim() === '' ? undefined : Number(s));
@@ -20,7 +21,9 @@ export function Inspector({ onEditCustom }: { onEditCustom: (spec?: CustomCapSpe
   const selection = useStore((s) => s.selection);
   return (
     <aside className="inspector">
-      {selection.kind === 'cap' ? (
+      {selection.kind === 'pref' ? (
+        <PrefPanel uid={selection.uid} onBack={() => useStore.getState().select({ kind: 'none' })} />
+      ) : selection.kind === 'cap' ? (
         <CapPanel uid={selection.uid} onEditCustom={onEditCustom} />
       ) : selection.kind === 'component' ? (
         <ComponentPanel uid={selection.uid} />

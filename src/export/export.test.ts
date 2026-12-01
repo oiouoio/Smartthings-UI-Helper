@@ -106,3 +106,52 @@ describe('import', () => {
     expect(back.dashboard.state).toBeDefined();
   });
 });
+
+describe('preferences', () => {
+  const prefsProject = async () => {
+    const { newPreference, presetToPref } = await import('../model/preferences');
+    const p = defaultProject();
+    p.preferences = [presetToPref(0, []), newPreference('enumeration', []), newPreference('boolean', []), newPreference('string', [])];
+    return p;
+  };
+
+  it('exports every type to profile preferences', async () => {
+    const p = await prefsProject();
+    const prof = yaml.load(buildFiles(p)[0].content) as { preferences: Record<string, unknown>[] };
+    expect(prof.preferences.map((x) => x.preferenceType)).toEqual(['number', 'enumeration', 'boolean', 'string']);
+    expect(prof.preferences[0]).toMatchObject({ name: 'tempOffset', definition: { minimum: -10, maximum: 10, default: 0 } });
+    expect(prof.preferences[1]).toMatchObject({ definition: { options: { '0': 'Off', '1': 'On' }, default: '0' } });
+    expect(prof.preferences[3]).toMatchObject({ definition: { stringType: 'text', maxLength: 32 } });
+  });
+
+  it('omits preferences block when empty', () => {
+    expect(buildFiles(defaultProject())[0].content).not.toContain('preferences');
+  });
+
+  it('round-trips through import, keeping preferenceId refs', async () => {
+    const { importProfile } = await import('./importer');
+    const p = await prefsProject();
+    p.preferences.push({ uid: 'x', name: 'motionSensitivity', title: 'x', required: false, type: 'string', options: [], preferenceId: 'motionSensitivity' });
+    const text = buildFiles(p)[0].content;
+    expect(text).toContain('preferenceId: motionSensitivity');
+    const back = importProfile(text, p);
+    expect(back.preferences.map(({ uid: _u, ...rest }) => rest.name)).toEqual(p.preferences.map((x) => x.name));
+    expect(buildFiles(back)[0].content).toBe(text);
+  });
+
+  it('validates bad definitions', async () => {
+    const { validatePreference } = await import('./bundle');
+    const p = (await prefsProject()).preferences[0];
+    expect(validatePreference({ ...p, min: 5, max: 1 }).length).toBeGreaterThan(0);
+    expect(validatePreference({ ...p, default: 99 }).length).toBeGreaterThan(0);
+    expect(validatePreference({ ...p, name: '1bad' }).length).toBeGreaterThan(0);
+    expect(validatePreference(p)).toEqual([]);
+  });
+
+  it('adds lua handlers for preferences', async () => {
+    const p = await prefsProject();
+    const lua = buildFiles(p).find((f) => f.lang === 'lua')!;
+    expect(lua.content).toContain('device.preferences.tempOffset');
+    expect(lua.content).toContain('infoChanged');
+  });
+});

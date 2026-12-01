@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type Tab = 'detail' | 'dashboard' | 'automation';
+export type Tab = 'detail' | 'dashboard' | 'automation' | 'settings';
 
 interface UiState {
   tab: Tab;

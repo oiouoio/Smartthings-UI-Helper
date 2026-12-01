@@ -1,7 +1,7 @@
 import { ChevronRight, Minus, Pause, Play, Plus, Power } from 'lucide-react';
 import type { AttributeDef, WidgetDef } from '../model/types';
 
-export type SimValue = string | number;
+export type SimValue = string | number | boolean;
 
 export interface SimApi {
   get(attr: string): SimValue | undefined;
