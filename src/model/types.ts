@@ -8,6 +8,7 @@ export type ValueType = 'string' | 'integer' | 'number';
 export type DisplayType =
   | 'switch' // on/off 명령이 따로 있는 스위치 (예: switch, lock)
   | 'toggleSwitch' // setter 하나로 두 값을 오가는 스위치
+  | 'standbyPowerSwitch' // toggleSwitch와 같은 구조, 켜짐/대기 전원 아이콘으로 보임
   | 'slider'
   | 'list'
   | 'state'
@@ -40,6 +41,14 @@ export interface ButtonDef {
   label: string;
 }
 
+/** 인자 여러 개를 받는 명령. 자동화 동작에서만 multiArgCommand로 보인다. */
+export interface MultiArgCommandDef {
+  command: string;
+  label: string;
+  /** 인자로 쓸 속성 이름. 인자의 형태·범위·값 목록은 그 속성을 그대로 따른다. */
+  args: string[];
+}
+
 export interface WidgetDef {
   displayType: DisplayType;
   label: string;
@@ -64,8 +73,10 @@ export interface CapabilityDef {
   widgets: WidgetDef[]; // 상세 화면 카드 (순서대로)
   /** 대시보드 상태 문구 템플릿. 예: '{{level.value}} %' */
   dashboardState?: string;
-  /** 대시보드 버튼으로 쓸 위젯 (switch/toggleSwitch만) */
+  /** 대시보드 버튼으로 쓸 위젯 (switch/toggleSwitch/standbyPowerSwitch만) */
   dashboardAction?: WidgetDef;
+  /** 자동화 동작 전용 여러 인자 명령 */
+  multiCommands?: MultiArgCommandDef[];
   /** 자동화에서 조건/동작으로 쓸 수 있는지 */
   canCondition: boolean;
   canAction: boolean;
@@ -120,8 +131,10 @@ export interface CustomCapSpec {
   name: string; // 'Fan Speed Mode'
   attributes: CustomAttrSpec[];
   buttons: ButtonDef[];
+  /** 없을 수 있음 (이 기능 전에 저장한 프로젝트) */
+  multiCommands?: MultiArgCommandDef[];
   dashboardStateAttr?: string;
-  dashboardActionAttr?: string; // toggleSwitch 속성만
+  dashboardActionAttr?: string; // toggleSwitch / standbyPowerSwitch 속성만
 }
 
 export interface Project {

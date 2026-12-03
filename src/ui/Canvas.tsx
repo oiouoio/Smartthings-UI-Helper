@@ -233,7 +233,7 @@ function DashboardControls() {
             ))}
         </select>
       </label>
-      <span className="muted">버튼은 on/off 형태(switch, toggleSwitch)만 고를 수 있습니다.</span>
+      <span className="muted">버튼은 on/off 형태(switch, toggleSwitch, standbyPowerSwitch)만 고를 수 있습니다.</span>
     </div>
   );
 }
@@ -286,7 +286,7 @@ function TileAction({ project, inst }: { project: Project; inst: CapInstance }) 
 
 // ---- 자동화 ----
 
-function summary(def: CapabilityDef, inst: CapInstance): string {
+function summary(def: CapabilityDef, inst: CapInstance, kind: 'inConditions' | 'inActions'): string {
   const parts = def.attributes.map((a0) => {
     const a = effectiveAttr(a0, inst.overrides[a0.name]);
     if (a.enum) return a.enum.map((e) => e.label).join(' / ');
@@ -294,7 +294,8 @@ function summary(def: CapabilityDef, inst: CapInstance): string {
     return `${a.min ?? ''}–${a.max ?? ''}${a.unit ? ` ${a.unit}` : ''}`;
   });
   const buttons = def.widgets.flatMap((w) => (w.displayType === 'pushButton' ? (w.buttons ?? []).map((b) => b.label) : []));
-  return [...parts, ...buttons].filter(Boolean).join(' · ') || def.name;
+  const multis = kind === 'inActions' ? (def.multiCommands ?? []).map((m) => `${m.label || m.command}(${m.args.join(', ')})`) : [];
+  return [...parts, ...buttons, ...multis].filter(Boolean).join(' · ') || def.name;
 }
 
 function AutomationView() {
@@ -322,7 +323,7 @@ function AutomationView() {
             {multi ? `${comp.label || comp.id} · ` : ''}
             {def?.name ?? inst.capId}
           </div>
-          <div className="st-sub">{def ? summary(def, inst) : ''}</div>
+          <div className="st-sub">{def ? summary(def, inst, kind) : ''}</div>
         </div>
         {editing && (
           <button

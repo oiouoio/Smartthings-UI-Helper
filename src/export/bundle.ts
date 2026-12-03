@@ -1,4 +1,4 @@
-import { camelName, customCapId, CUSTOM_PREFIX, resolveCap, setterName } from '../model/custom';
+import { camelName, customCapId, CUSTOM_PREFIX, isTwoStateSwitch, resolveCap, setterName } from '../model/custom';
 import { PREFERENCE_ID, STANDARD_PREFS } from '../model/preferences';
 import type { CustomCapSpec, PreferenceDef, Project } from '../model/types';
 import { safeFileName } from './common';
@@ -152,7 +152,7 @@ export function validateCustomCap(s: CustomCapSpec): Issue[] {
   const err = (msg: string) => issues.push({ level: 'error', msg });
   if (!CAP_NAME.test(s.name)) err(`이름 '${s.name}'은 영문으로 시작하고 영문/숫자/공백 2–36자여야 합니다.`);
   if (s.key !== camelName(s.name)) err(`'${s.name}'의 내부 id가 이름과 맞지 않습니다. 다시 저장해 주세요.`);
-  if (!s.attributes.length && !s.buttons.length) err(`'${s.name}'에 속성이나 버튼이 하나도 없습니다.`);
+  if (!s.attributes.length && !s.buttons.length && !s.multiCommands?.length) err(`'${s.name}'에 속성이나 버튼이 하나도 없습니다.`);
   const names = new Set<string>();
   for (const a of s.attributes) {
     if (!ATTR_NAME.test(a.name)) err(`속성 '${a.name}'은 영문 소문자로 시작하는 camelCase여야 합니다.`);
@@ -163,7 +163,7 @@ export function validateCustomCap(s: CustomCapSpec): Issue[] {
       if (ks.some((k) => !k.trim())) err(`속성 '${a.name}'에 빈 값이 있습니다.`);
       if (new Set(ks).size !== ks.length) err(`속성 '${a.name}'의 값이 중복됩니다.`);
     }
-    if (a.displayType === 'toggleSwitch' && a.enum.length !== 2) err(`속성 '${a.name}': toggleSwitch는 값이 정확히 2개여야 합니다.`);
+    if (isTwoStateSwitch(a.displayType) && a.enum.length !== 2) err(`속성 '${a.name}': ${a.displayType}는 값이 정확히 2개여야 합니다.`);
     if (a.type !== 'string' && a.min !== undefined && a.max !== undefined && a.min >= a.max) err(`속성 '${a.name}': 최소값이 최대값보다 작아야 합니다.`);
   }
   const cmds = new Set(s.attributes.filter((a) => a.settable).map((a) => setterName(a.name)));
@@ -171,6 +171,13 @@ export function validateCustomCap(s: CustomCapSpec): Issue[] {
     if (!ATTR_NAME.test(b.command)) err(`버튼 명령 '${b.command}'은 camelCase여야 합니다.`);
     if (cmds.has(b.command)) err(`명령 '${b.command}'이 중복됩니다.`);
     cmds.add(b.command);
+  }
+  for (const m of s.multiCommands ?? []) {
+    if (!ATTR_NAME.test(m.command)) err(`명령 '${m.command}'은 camelCase여야 합니다.`);
+    if (cmds.has(m.command)) err(`명령 '${m.command}'이 중복됩니다.`);
+    cmds.add(m.command);
+    if (!m.args.length) err(`명령 '${m.command}'에 인자로 쓸 속성을 하나 이상 고르세요.`);
+    for (const n of m.args) if (!names.has(n)) err(`명령 '${m.command}'의 인자 '${n}' 속성이 없습니다.`);
   }
   return issues;
 }

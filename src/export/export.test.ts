@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { camelName, CUSTOM_PREFIX, newCustomAttr } from '../model/custom';
 import { defaultProject, newInstance } from '../model/store';
 import type { CustomCapSpec, Project } from '../model/types';
-import { buildFiles, validate } from './bundle';
+import { buildFiles, validate, validateCustomCap } from './bundle';
 import { buildCapabilityDefinition, buildCapabilityPresentation } from './customCapability';
 import { buildDeviceConfig } from './deviceConfig';
 import { buildProfile } from './profile';
@@ -80,6 +80,56 @@ describe('custom capability', () => {
     const pres = buildCapabilityPresentation(spec, 'testns.fanSpeedMode') as { detailView: { displayType: string }[]; id: string };
     expect(pres.detailView.map((d) => d.displayType)).toEqual(['list', 'slider', 'pushButton']);
     expect(pres.id).toBe('testns.fanSpeedMode');
+  });
+
+  it('exports standbyPowerSwitch like toggleSwitch and allows it as dashboard action', () => {
+    const spec = withCustom().customCaps[0];
+    spec.attributes[0] = { ...spec.attributes[0], displayType: 'standbyPowerSwitch' };
+    spec.dashboardActionAttr = 'mode';
+    const pres = buildCapabilityPresentation(spec, 'testns.fanSpeedMode') as {
+      detailView: { displayType: string; standbyPowerSwitch?: { command: { name: string; on: string; off: string } } }[];
+      dashboard: { actions: { displayType: string }[] };
+    };
+    expect(pres.detailView[0].displayType).toBe('standbyPowerSwitch');
+    expect(pres.detailView[0].standbyPowerSwitch!.command).toMatchObject({ name: 'setMode', on: 'low', off: 'high' });
+    expect(pres.dashboard.actions[0].displayType).toBe('standbyPowerSwitch');
+  });
+
+  it('exports multiArgCommand to definition, automation actions and Lua', () => {
+    const p = withCustom();
+    const spec = p.customCaps[0];
+    spec.multiCommands = [{ command: 'setModeSpeed', label: 'Mode and speed', args: ['mode', 'speed'] }];
+    const def = buildCapabilityDefinition(spec) as { commands: Record<string, { arguments: { name: string; schema: { type: string } }[] }> };
+    expect(def.commands.setModeSpeed.arguments.map((a) => [a.name, a.schema.type])).toEqual([
+      ['mode', 'string'],
+      ['speed', 'integer'],
+    ]);
+    const pres = buildCapabilityPresentation(spec, 'testns.fanSpeedMode') as {
+      detailView: { displayType: string }[];
+      automation: { actions: { displayType: string; multiArgCommand?: { command: string; arguments: { displayType: string; [k: string]: unknown }[] } }[] };
+    };
+    expect(pres.detailView.map((d) => d.displayType)).not.toContain('multiArgCommand');
+    const m = pres.automation.actions.find((a) => a.displayType === 'multiArgCommand')!.multiArgCommand!;
+    expect(m.command).toBe('setModeSpeed');
+    expect(m.arguments.map((a) => a.displayType)).toEqual(['list', 'numberField']);
+    expect(m.arguments[1].numberField).toEqual({ name: 'speed', argumentType: 'integer', range: [0, 10] });
+    expect(validate(p).filter((i) => i.level === 'error')).toEqual([]);
+    const lua = buildFiles(p).find((f) => f.lang === 'lua')!.content;
+    expect(lua).toContain('commands.setModeSpeed.NAME');
+    expect(lua).toContain('command.args.mode, command.args.speed');
+  });
+
+  it('rejects multiArgCommand with missing args or clashing name', () => {
+    const spec = withCustom().customCaps[0];
+    spec.multiCommands = [
+      { command: 'setMode', label: '', args: ['mode'] },
+      { command: 'setBoth', label: '', args: ['gone'] },
+      { command: 'setNone', label: '', args: [] },
+    ];
+    const msgs = validateCustomCap(spec).map((i) => i.msg);
+    expect(msgs.some((m) => m.includes("'setMode'이 중복"))).toBe(true);
+    expect(msgs.some((m) => m.includes("인자 'gone'"))).toBe(true);
+    expect(msgs.some((m) => m.includes("'setNone'에 인자"))).toBe(true);
   });
 
   it('validates clean project without errors', () => {

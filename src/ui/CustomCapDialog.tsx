@@ -1,15 +1,16 @@
 import { Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { validateCustomCap } from '../export/bundle';
-import { allowedDisplayTypes, camelName, customToDef, newCustomAttr, setterName } from '../model/custom';
+import { allowedDisplayTypes, camelName, customToDef, isTwoStateSwitch, newCustomAttr, setterName } from '../model/custom';
 import { useStore } from '../model/store';
-import type { CustomAttrSpec, CustomCapSpec, DisplayType, ValueType } from '../model/types';
+import type { CustomAttrSpec, CustomCapSpec, DisplayType, MultiArgCommandDef, ValueType } from '../model/types';
 import { simFor } from '../preview/sim';
 import { Widget, type SimValue } from '../preview/Widget';
 
 const DISPLAY_LABEL: Record<DisplayType, string> = {
   list: '목록 (list)',
   toggleSwitch: '토글 (toggleSwitch)',
+  standbyPowerSwitch: '전원/대기 버튼 (standbyPowerSwitch)',
   state: '상태만 (state)',
   textField: '텍스트 입력 (textField)',
   slider: '슬라이더 (slider)',
@@ -62,7 +63,13 @@ export function CustomCapDialog({ initial, onClose }: { initial?: CustomCapSpec;
     onClose();
   };
 
-  const toggleAttrs = spec.attributes.filter((a) => a.displayType === 'toggleSwitch');
+  const toggleAttrs = spec.attributes.filter((a) => isTwoStateSwitch(a.displayType));
+  const multis = spec.multiCommands ?? [];
+  const setMulti = (i: number, patch: Partial<MultiArgCommandDef>) =>
+    setSpec((s) => ({ ...s, multiCommands: (s.multiCommands ?? []).map((m, j) => (j === i ? { ...m, ...patch } : m)) }));
+  // 인자 순서는 속성 순서를 따른다
+  const toggleArg = (i: number, name: string, on: boolean) =>
+    setMulti(i, { args: spec.attributes.map((a) => a.name).filter((n) => (n === name ? on : multis[i].args.includes(n))) });
 
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -204,6 +211,36 @@ export function CustomCapDialog({ initial, onClose }: { initial?: CustomCapSpec;
               </div>
             ))}
 
+            <div className="cc-section-title">
+              여러 값 명령 (자동화 동작 전용)
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setSpec({ ...spec, multiCommands: [...multis, { command: `setValues${multis.length + 1}`, label: `Set values ${multis.length + 1}`, args: [] }] })}
+              >
+                <Plus size={13} /> 명령 추가
+              </button>
+            </div>
+            {multis.length > 0 && <div className="muted small">루틴의 동작에서 고른 속성들을 한 번에 입력받아 명령 하나로 보냅니다 (multiArgCommand). 상세 화면에는 보이지 않습니다.</div>}
+            {multis.map((m, i) => (
+              <div key={i} className="cc-attr">
+                <div className="cc-enum-row">
+                  <input className="mono" placeholder="명령 이름" value={m.command} onChange={(e) => setMulti(i, { command: e.target.value.trim() })} />
+                  <input placeholder="루틴에 보일 이름" value={m.label} onChange={(e) => setMulti(i, { label: e.target.value })} />
+                  <button type="button" className="icon-btn" onClick={() => setSpec({ ...spec, multiCommands: multis.filter((_, j) => j !== i) })}>
+                    <X size={14} />
+                  </button>
+                </div>
+                <div className="muted small">인자로 쓸 속성</div>
+                {spec.attributes.map((a) => (
+                  <label key={a.name} className="check-row">
+                    <input type="checkbox" checked={m.args.includes(a.name)} onChange={(e) => toggleArg(i, a.name, e.target.checked)} />
+                    <span className="mono">{a.name}</span> <span className="muted">{a.label}</span>
+                  </label>
+                ))}
+              </div>
+            ))}
+
             <div className="cc-section-title">대시보드</div>
             <div className="cc-grid">
               <label className="field">
@@ -223,7 +260,7 @@ export function CustomCapDialog({ initial, onClose }: { initial?: CustomCapSpec;
                     <option key={a.name}>{a.name}</option>
                   ))}
                 </select>
-                <span className="field-hint">toggleSwitch 속성만 고를 수 있습니다.</span>
+                <span className="field-hint">toggleSwitch / standbyPowerSwitch 속성만 고를 수 있습니다.</span>
               </label>
             </div>
           </div>

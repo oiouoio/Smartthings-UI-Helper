@@ -57,6 +57,7 @@ export function scheduleCapability(name: string, key: string): CustomCapSpec {
       ...DAYS.map((d) => toggle(d.full.toLowerCase(), d.full)),
     ],
     buttons: [],
+    multiCommands: [{ command: 'setTime', label: 'Time', args: ['hour', 'minute'] }],
     dashboardStateAttr: 'enabled',
     dashboardActionAttr: 'enabled',
   };

@@ -20,6 +20,16 @@ const alternatives = (a: AttributeDef) => a.enum?.map((e) => ({ key: e.key, valu
 const unitRef = (a: AttributeDef) => (a.unit ? `${a.name}.unit` : undefined);
 const range = (a: AttributeDef) => [a.min ?? 0, a.max ?? 100];
 
+/** 인자 이름 → 속성 정의 (없는 이름은 검증에서 걸러지므로 건너뛴다) */
+const multiArgAttrs = (args: string[], attrs: AttributeDef[]) => args.flatMap((n) => attrs.filter((a) => a.name === n));
+
+/** multiArgCommand의 인자 하나: 속성 형태에 맞는 입력 (실제 드라이버 presentation과 같은 모양) */
+function argEntry(a: AttributeDef, label: string): Json {
+  if (a.enum) return { label, displayType: 'list', list: { name: a.name, alternatives: alternatives(a), argumentType: 'string' } };
+  if (a.type === 'string') return { label, displayType: 'textField', textField: { name: a.name, argumentType: 'string' } };
+  return { label, displayType: 'numberField', numberField: { name: a.name, argumentType: a.type, range: range(a) } };
+}
+
 /** capabilities:create 입력 */
 export function buildCapabilityDefinition(spec: CustomCapSpec): Json {
   const def = customToDef(spec);
@@ -41,6 +51,12 @@ export function buildCapabilityDefinition(spec: CustomCapSpec): Json {
     }
   }
   for (const b of spec.buttons) commands[b.command] = { name: b.command, arguments: [] };
+  for (const m of def.multiCommands ?? []) {
+    commands[m.command] = {
+      name: m.command,
+      arguments: multiArgAttrs(m.args, def.attributes).map((a) => ({ name: a.name, optional: false, schema: valueSchema(a) })),
+    };
+  }
   return { name: spec.name, attributes, commands };
 }
 
@@ -68,11 +84,12 @@ function detailEntries(w: WidgetDef, attrs: AttributeDef[]): Json[] {
         },
       ];
     case 'toggleSwitch':
+    case 'standbyPowerSwitch':
       return [
         {
           label,
-          displayType: 'toggleSwitch',
-          toggleSwitch: {
+          displayType: w.displayType,
+          [w.displayType]: {
             command: { name: a.setter, on: w.on, off: w.off, argumentType: 'string' },
             state: { value, valueType: 'string', on: w.on, off: w.off, label: `{{${value}}}`, alternatives: alternatives(a) },
           },
@@ -141,6 +158,13 @@ export function buildCapabilityPresentation(spec: CustomCapSpec, capId: string):
       list: { alternatives: spec.buttons.map((b) => ({ key: b.command, value: b.label, type: 'active' })) },
     });
   }
+  for (const m of def.multiCommands ?? []) {
+    actions.push({
+      label: m.label || m.command,
+      displayType: 'multiArgCommand',
+      multiArgCommand: { command: m.command, arguments: multiArgAttrs(m.args, def.attributes).map((a) => argEntry(a, labelOf(a.name))) },
+    });
+  }
 
   return {
     dashboard: { states: dashStates, actions: dashActions, basicPlus: [] },
@@ -171,12 +195,17 @@ export function buildLuaSnippet(specs: CustomCapSpec[], namespace: string, prefs
     }
     lines.push('', '-- 명령 받기 (앱 → 기기): Driver 템플릿의 capability_handlers에 넣는다', 'local capability_handlers = {');
     for (const spec of specs) {
-      const cmds = [...spec.attributes.filter((a) => a.settable).map((a) => setterName(a.name)), ...spec.buttons.map((b) => b.command)];
+      const argHint = (args: string[]) => `      -- ${args.length ? args.map((n) => `command.args.${n}`).join(', ') + ' 로 값을 받는다' : '인자 없음'}`;
+      const cmds: [string, string][] = [
+        ...spec.attributes.filter((a) => a.settable).map((a): [string, string] => [setterName(a.name), argHint(['value'])]),
+        ...spec.buttons.map((b): [string, string] => [b.command, argHint([])]),
+        ...(spec.multiCommands ?? []).map((m): [string, string] => [m.command, argHint(m.args)]),
+      ];
       if (!cmds.length) continue;
       lines.push(`  [${spec.key}.ID] = {`);
-      for (const c of cmds) {
+      for (const [c, hint] of cmds) {
         lines.push(`    [${spec.key}.commands.${c}.NAME] = function(driver, device, command)`);
-        lines.push('      -- command.args.value 로 값을 받는다 (인자 없는 명령은 없음)');
+        lines.push(hint);
         lines.push('    end,');
       }
       lines.push('  },');

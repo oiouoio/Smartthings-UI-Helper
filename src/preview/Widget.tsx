@@ -62,15 +62,17 @@ export function Widget({ w, attrs, sim }: { w: WidgetDef; attrs: AttributeDef[];
 
   switch (w.displayType) {
     case 'switch':
-    case 'toggleSwitch': {
+    case 'toggleSwitch':
+    case 'standbyPowerSwitch': {
       const on = v === w.on;
+      const flip = () => w.attribute && sim.set(w.attribute, on ? w.off! : w.on!);
       return (
         <div className="st-card st-row">
           <div>
             {title}
             <div className="st-sub">{formatValue(a, v)}</div>
           </div>
-          <Toggle on={on} onClick={() => w.attribute && sim.set(w.attribute, on ? w.off! : w.on!)} />
+          {w.displayType === 'standbyPowerSwitch' ? <PowerButton on={on} onClick={flip} /> : <Toggle on={on} onClick={flip} />}
         </div>
       );
     }
